@@ -1,9 +1,10 @@
-//! A high-performance, discrete-event computation framework for system
-//! simulation.
+//! A high-performance framework for system simulation.
 //!
-//! NeXosim is a developer-friendly, yet highly optimized software simulator
-//! able to scale to very large simulation with complex time-driven state
-//! machines.
+//! NeXosim enables discrete-event simulations in which events, faults and
+//! messages can be injected at precise clock ticks. The framework can host
+//! large collections of complex, time-driven state machines and scale to a very
+//! large simulations, while offering a developer-friendly implementation of the
+//! Actor Model.
 //!
 //! It promotes a component-oriented architecture that is familiar to system
 //! engineers and closely resembles [flow-based programming][FBP]: a model is
