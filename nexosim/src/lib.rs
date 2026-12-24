@@ -1,7 +1,7 @@
 //! A high-performance framework for system simulation.
 //!
 //! NeXosim enables discrete-event simulations in which events, faults and
-//! messages can be injected at precise clock ticks. The framework can host
+//! messages can be scheduled with nanosecond precision. The framework can host
 //! large collections of complex, time-driven state machines and scale to a very
 //! large simulations, while offering a developer-friendly implementation of the
 //! Actor Model.
