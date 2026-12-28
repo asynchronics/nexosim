@@ -9,6 +9,8 @@
   the single-threaded executor now runs tasks in FIFO rather than LIFO order,
   so same-time events scheduled by different models are processed by ascending
   origin model rather than in reverse.
+- Return `ExecutionError::BadQuery` from `Simulation::process_query` instead of
+  panicking when the query does not reach any replier.
 
 # 1.0.0 (2026-02-03)
 
