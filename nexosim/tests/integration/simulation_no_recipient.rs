@@ -142,6 +142,39 @@ fn no_replier_from_query(num_threads: usize) {
     }
 }
 
+/// Process a query that does not reach any replier.
+fn no_reply_from_query(num_threads: usize) {
+    const MODEL_NAME: &str = "testmodel";
+
+    let model = TestModel::default();
+    let mbox = Mailbox::new();
+    let addr = mbox.address();
+
+    let mut bench = SimInit::with_num_threads(num_threads);
+
+    // A query source without any connection.
+    let unconnected_query = QuerySource::<(), ()>::new().register(&mut bench);
+
+    // A query source whose only connection filters out the query.
+    let filtered_query = QuerySource::<(), ()>::new()
+        .filter_map_connect(|_| None, |r| r, TestModel::activate_requestor, &addr)
+        .register(&mut bench);
+
+    let mut simu = bench
+        .add_model(model, mbox, MODEL_NAME)
+        .init(MonotonicTime::EPOCH)
+        .unwrap();
+
+    assert!(matches!(
+        simu.process_query(&unconnected_query, ()),
+        Err(ExecutionError::BadQuery)
+    ));
+    assert!(matches!(
+        simu.process_query(&filtered_query, ()),
+        Err(ExecutionError::BadQuery)
+    ));
+}
+
 /// Drop an address and recreate one, making sure it does not trigger a missing
 /// recipient.
 ///
@@ -215,6 +248,16 @@ fn no_replier_from_query_st() {
 #[test]
 fn no_replier_from_query_mt() {
     no_replier_from_query(MT_NUM_THREADS);
+}
+
+#[test]
+fn no_reply_from_query_st() {
+    no_reply_from_query(1);
+}
+
+#[test]
+fn no_reply_from_query_mt() {
+    no_reply_from_query(MT_NUM_THREADS);
 }
 
 #[test]

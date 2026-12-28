@@ -377,9 +377,10 @@ impl Simulation {
 
     /// Processes a query immediately, blocking until completion.
     ///
-    /// Simulation time remains unchanged. If the mailbox targeted by the query
-    /// was not found in the simulation, an [`ExecutionError::BadQuery`] is
-    /// returned.
+    /// Simulation time remains unchanged. If the query did not reach any
+    /// replier, for instance because the query source has no connection or
+    /// because the query was filtered out by all connections, an
+    /// [`ExecutionError::BadQuery`] is returned.
     pub fn process_query<T, R>(
         &mut self,
         query_id: &QueryId<T, R>,
@@ -399,9 +400,12 @@ impl Simulation {
         let fut = source.future(Box::new(arg), Some(Box::new(tx)))?;
         self.process_future(fut)?;
 
-        // If the future resolves successfully it should be
-        // guaranteed that the reply is present.
-        Ok(rx.read().unwrap().next().unwrap())
+        // If the future resolves successfully it should be guaranteed that
+        // the reply iterator is present, but it is empty if the query did not
+        // reach any replier.
+        rx.read()
+            .and_then(|mut replies| replies.next())
+            .ok_or(ExecutionError::BadQuery)
     }
 
     /// Processes a future immediately, blocking until completion.
