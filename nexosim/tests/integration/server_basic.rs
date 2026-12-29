@@ -114,10 +114,12 @@ async fn restore_before_build_fail() {
 async fn subsequent_build_fail() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
+    let resp = client
+        .build(tokio_stream::once(BuildRequest { cfg: vec![0] }))
+        .await
+        .unwrap();
     assert_resp_err!(resp, BuildReply, build_reply, ErrorCode::BenchAlreadyBuilt);
 
     // Shutdown.
@@ -129,14 +131,12 @@ async fn subsequent_build_fail() {
 async fn build_tear_down_build() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     let resp = client.tear_down(TearDownRequest {}).await.unwrap();
     assert_resp_ok!(resp, TearDownReply, tear_down_reply);
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     // Shutdown.
     signal.send(()).unwrap();
@@ -147,8 +147,7 @@ async fn build_tear_down_build() {
 async fn build_after_init_fail() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     let resp = client
         .init(InitRequest {
@@ -165,7 +164,10 @@ async fn build_after_init_fail() {
         .await
         .unwrap();
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
+    let resp = client
+        .build(tokio_stream::once(BuildRequest { cfg: vec![0] }))
+        .await
+        .unwrap();
     assert_resp_err!(resp, BuildReply, build_reply, ErrorCode::BenchAlreadyBuilt);
 
     // Verify that the simulation is sill alive and at a right ts.
@@ -203,8 +205,7 @@ async fn no_build_init_build() {
         .unwrap();
     assert_resp_err!(resp, InitReply, init_reply, ErrorCode::BenchNotBuilt);
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     // Shutdown.
     signal.send(()).unwrap();
@@ -215,8 +216,7 @@ async fn no_build_init_build() {
 async fn subsequent_init_fail() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     // First init.
     let resp = client
@@ -271,8 +271,7 @@ async fn subsequent_init_fail() {
 async fn init_no_build_restore_fail() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     // First init.
     let resp = client
@@ -324,8 +323,7 @@ async fn init_no_build_restore_fail() {
 async fn restore_after_complete_cycle() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     let resp = client
         .init(InitRequest {
@@ -351,8 +349,7 @@ async fn restore_after_complete_cycle() {
     let resp = client.tear_down(TearDownRequest {}).await.unwrap();
     assert_resp_ok!(resp, TearDownReply, tear_down_reply);
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     let resp = client.restore(into_restore_stream(state, 3)).await.unwrap();
     assert_resp_ok!(resp, RestoreReply, restore_reply);
@@ -385,8 +382,7 @@ async fn restore_after_complete_cycle() {
 async fn tear_down_while_running() {
     let (mut client, signal, handle) = get_client(simple_bench).await;
 
-    let resp = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
-    assert_resp_ok!(resp, BuildReply, build_reply);
+    send_build_request(&mut client, &[0]).await;
 
     let resp = client
         .init(InitRequest {
@@ -469,4 +465,17 @@ fn into_restore_stream(
             .map(|c| RestoreRequest { state: c.to_vec() })
             .collect::<Vec<_>>(),
     )
+}
+
+async fn send_build_request(
+    client: &mut SimulationClient<tonic::transport::Channel>,
+    config: &[u8],
+) {
+    let resp = client
+        .build(tokio_stream::once(BuildRequest {
+            cfg: config.to_vec(),
+        }))
+        .await
+        .unwrap();
+    assert_resp_ok!(resp, BuildReply, build_reply);
 }

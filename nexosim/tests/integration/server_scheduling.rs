@@ -67,7 +67,10 @@ where
 {
     let (mut client, signal, handle) = get_client(bench).await;
 
-    let _ = client.build(BuildRequest { cfg: vec![0] }).await.unwrap();
+    let _ = client
+        .build(tokio_stream::once(BuildRequest { cfg: vec![0] }))
+        .await
+        .unwrap();
     let _ = client
         .init(InitRequest {
             time: Some(Timestamp::default()),

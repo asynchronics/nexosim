@@ -74,7 +74,7 @@ impl BuildService {
     /// Builds the simulation bench based on the specified configuration.
     pub(crate) fn build(
         &mut self,
-        request: BuildRequest,
+        config: &[u8],
     ) -> Result<
         (
             EventSinkInfoRegistry,
@@ -92,7 +92,7 @@ impl BuildService {
         };
 
         panic::catch_unwind(AssertUnwindSafe(|| {
-            (self.sim_gen)(&request.cfg)
+            (self.sim_gen)(config)
                 .map_err(from_config_deserialization_error)
                 .and_then(|bench_result| bench_result.map_err(from_general_bench_error))
         }))
