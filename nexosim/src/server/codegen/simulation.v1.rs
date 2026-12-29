@@ -872,7 +872,7 @@ pub mod simulation_server {
     pub trait Simulation: std::marker::Send + std::marker::Sync + 'static {
         async fn build(
             &self,
-            request: tonic::Request<super::BuildRequest>,
+            request: tonic::Request<tonic::Streaming<super::BuildRequest>>,
         ) -> std::result::Result<tonic::Response<super::BuildReply>, tonic::Status>;
         async fn init(
             &self,
@@ -1113,7 +1113,9 @@ pub mod simulation_server {
                 "/simulation.v1.Simulation/Build" => {
                     #[allow(non_camel_case_types)]
                     struct BuildSvc<T: Simulation>(pub Arc<T>);
-                    impl<T: Simulation> tonic::server::UnaryService<super::BuildRequest>
+                    impl<
+                        T: Simulation,
+                    > tonic::server::ClientStreamingService<super::BuildRequest>
                     for BuildSvc<T> {
                         type Response = super::BuildReply;
                         type Future = BoxFuture<
@@ -1122,7 +1124,9 @@ pub mod simulation_server {
                         >;
                         fn call(
                             &mut self,
-                            request: tonic::Request<super::BuildRequest>,
+                            request: tonic::Request<
+                                tonic::Streaming<super::BuildRequest>,
+                            >,
                         ) -> Self::Future {
                             let inner = Arc::clone(&self.0);
                             let fut = async move {
@@ -1148,7 +1152,7 @@ pub mod simulation_server {
                                 max_decoding_message_size,
                                 max_encoding_message_size,
                             );
-                        let res = grpc.unary(method, req).await;
+                        let res = grpc.client_streaming(method, req).await;
                         Ok(res)
                     };
                     Box::pin(fut)

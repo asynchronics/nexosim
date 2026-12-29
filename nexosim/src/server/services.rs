@@ -356,10 +356,27 @@ impl simulation_server::Simulation for GrpcSimulationService {
     // Build service.
     //--------------
 
-    async fn build(&self, request: Request<BuildRequest>) -> Result<Response<BuildReply>, Status> {
-        let request = request.into_inner();
+    async fn build(
+        &self,
+        request: Request<Streaming<BuildRequest>>,
+    ) -> Result<Response<BuildReply>, Status> {
+        let mut request = request.into_inner();
 
-        let reply = self.build_service.lock().unwrap().build(request).map(
+        let mut config = vec![];
+
+        loop {
+            match request.message().await {
+                Ok(None) => break,
+                Ok(Some(chunk)) => config.extend(chunk.cfg),
+                Err(e) => {
+                    #[cfg(feature = "tracing")]
+                    error!("'build' request stream reception failed: {e}");
+                    return Err(e);
+                }
+            }
+        }
+
+        let reply = self.build_service.lock().unwrap().build(&config).map(
             |(event_sink_info_registry, event_source_registry, query_source_registry, injector)| {
                 self.start_init_services(
                     event_sink_info_registry,

@@ -950,7 +950,7 @@ pub mod simulation_client {
         }
         pub async fn build(
             &mut self,
-            request: impl tonic::IntoRequest<super::BuildRequest>,
+            request: impl tonic::IntoStreamingRequest<Message = super::BuildRequest>,
         ) -> std::result::Result<tonic::Response<super::BuildReply>, tonic::Status> {
             self.inner
                 .ready()
@@ -964,10 +964,10 @@ pub mod simulation_client {
             let path = http::uri::PathAndQuery::from_static(
                 "/simulation.v1.Simulation/Build",
             );
-            let mut req = request.into_request();
+            let mut req = request.into_streaming_request();
             req.extensions_mut()
                 .insert(GrpcMethod::new("simulation.v1.Simulation", "Build"));
-            self.inner.unary(req, path, codec).await
+            self.inner.client_streaming(req, path, codec).await
         }
         pub async fn init(
             &mut self,
