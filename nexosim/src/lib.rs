@@ -225,7 +225,7 @@
 //! #     }
 //! # }
 //! use std::time::Duration;
-//! use nexosim::ports::{EventSource, SinkState, event_slot};
+//! use nexosim::ports::{EventSource, EventSinkReader, SinkState, event_slot};
 //! use nexosim::simulation::{Mailbox, SimInit};
 //! use nexosim::time::MonotonicTime;
 //!
