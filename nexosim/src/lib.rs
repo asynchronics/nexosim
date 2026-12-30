@@ -268,6 +268,7 @@
 //!     .add_model(delay2, delay2_mbox, "delay2")
 //!     .init(t0)?;
 //!
+//! # assert!(output.try_read().is_none());
 //! # Ok::<(), nexosim::simulation::SimulationError>(())
 //! ```
 //!
