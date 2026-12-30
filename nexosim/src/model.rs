@@ -133,6 +133,27 @@
 //! }
 //! ```
 //!
+//! Please note: an attempt to schedule an undecorated method using
+//! [`schedulable!`] macro will result in a compilation error:
+//!
+//! ```compile_fail
+//! # use std::time::Duration;
+//! # use serde::{Deserialize, Serialize};
+//! # use nexosim::model::{schedulable, Context, Model};
+//! #
+//! #[derive(Serialize, Deserialize)]
+//! pub struct SchedulingModel;
+//! #[Model]
+//! impl SchedulingModel {
+//!     pub async fn input(&mut self) {}
+//!     #[nexosim(init)]
+//!     async fn init(&mut self, cx: &Context<Self>) {
+//!         cx.schedule_event(Duration::from_secs(2), schedulable!(Self::input), ())
+//!             .unwrap();
+//!     }
+//! }
+//! ```
+//!
 //! # Model prototypes
 //!
 //! If a model builder is required, this builder must implement the

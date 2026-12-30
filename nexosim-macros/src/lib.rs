@@ -2,7 +2,7 @@ use proc_macro::TokenStream;
 use quote::{ToTokens, quote, quote_token};
 use syn::{
     Expr, ExprPath, FnArg, Generics, Ident, ImplItem, ImplItemFn, ItemType, Meta, Path,
-    PathArguments, PathSegment, Signature, Token, Type, TypeTuple,
+    PathSegment, Signature, Token, Type, TypeTuple,
     punctuated::Punctuated,
     spanned::Spanned,
     token::{Paren, PathSep},
@@ -61,9 +61,7 @@ fn impl_schedulable(ast: &Path) -> Result<TokenStream, syn::Error> {
         ));
     }
 
-    let ty = ast.segments[0].clone();
     let hidden_name = Ident::new(&format!("__{}", ast.segments[1].ident), ast.span());
-
     let mut segments = ast.segments.clone();
 
     segments[1].ident = hidden_name.clone();
@@ -74,28 +72,70 @@ fn impl_schedulable(ast: &Path) -> Result<TokenStream, syn::Error> {
 
     let err_name = ast.segments[1].ident.to_string();
     // Argument formatting not possible in the const context as of Rust >= 1.87
-    let err_msg = format!(
-        "method `{err_name}` is not a valid schedulable input for the model! Perhaps you forgot to include the #[nexosim(schedulable)] attribute or are using a method from another model."
-    );
+    let err_msg = format!("method `{err_name}` is not a valid schedulable input for the model!");
 
-    let is_generic = matches!(ty.arguments, PathArguments::AngleBracketed(_));
-
-    // Generic types cannot be used in a const context. Therefore we are not
-    // able to use our custom error message.
-    let tokens = if !is_generic {
-        quote! {
+    let tokens = quote! {
+        {
             {
-                // Call a hidden method in the array type definition to cast a
-                // custom error during a type-checking compilation phase.
-                let _: [(); { if !#ty::____is_schedulable(stringify!(#hidden_name)) {
-                    panic!(#err_msg)
-                }; 0} ] = [];
-                &#path
+              // Dummy trait that allows us to inject a custom message during
+              // compiler type-check phase when requested method has not
+              // been properly decorated as schedulable.
+              #[diagnostic::on_unimplemented(
+                  message = #err_msg,
+                  label = "not a schedulable input",
+                  note = "perhaps you forgot to include the `#[nexosim(schedulable)]` attribute, are using a method from another model, or are outside the module where the model is implemented"
+              )]
+              trait __IsSchedulable {}
+
+              // Dummy fallback type.
+              //
+              // Makes the error message slightly clearer when used e.g. instead of `()`.
+              struct NonSchedulableFn;
+              #[doc(hidden)]
+              trait __Fallback {
+                  #[allow(non_upper_case_globals, dead_code)]
+                  const #hidden_name: NonSchedulableFn = NonSchedulableFn;
+              }
+
+              impl<M, T> __IsSchedulable for ::nexosim::model::SchedulableId<M, T> {}
+              impl<M> __Fallback for M {}
+
+              // Verifies existence of the preregistered schedulable id on the model.
+              //
+              // If the function has been properly decorated the argument will resolve
+              // to `M::__method` of type `SchedulableId<M, T>` which implements
+              // `__IsSchedulable`.
+              //
+              // Otherwise `<M as __Fallback>::__method` of type
+              // `NonSchedulableFn` will be resolved by the compiler,
+              // which in turn will throw our custom error message.
+              const fn __is_schedulable<S: __IsSchedulable>(_: &S) {}
+              __is_schedulable(&#path);
+            }
+            {
+              // This dummy trait prevents additional error
+              // `associated function or constant `__method` not found for this struct`
+              // being reported alongside our custom one.
+              //
+              // It mimics the existence of `Model::__method`.
+              #[doc(hidden)]
+              trait __Fallback<T>: ::nexosim::model::Model {
+                  // Unreachable resolves to a never type which can be coerced to
+                  // SchedulableId.
+                  //
+                  // Note: this would only cause compilation error if the model is added
+                  // to a bench (that is if `__is_schedulable` check wouldn't
+                  // fire for some reason).
+                  #[allow(non_upper_case_globals, dead_code)]
+                  const #hidden_name: ::nexosim::model::SchedulableId<Self, T> = ::core::unreachable!();
+              }
+              impl<M: ::nexosim::model::Model, T> __Fallback<T> for M {}
+
+              &#path
             }
         }
-    } else {
-        quote! {&#path}
     };
+
     Ok(tokens.into())
 }
 
@@ -257,7 +297,6 @@ fn get_impl_model_trait(
 /// Renders MyModel::__input associated consts.
 fn get_hidden_method_impls(schedulables: &[ImplItemFn]) -> Vec<proc_macro2::TokenStream> {
     let mut hidden_methods = Vec::new();
-    let mut registered_schedulables = Vec::new();
 
     for (i, func) in schedulables.iter().enumerate() {
         let fname = Ident::new(&format!("__{}", func.sig.ident), func.sig.ident.span());
@@ -289,26 +328,9 @@ fn get_hidden_method_impls(schedulables: &[ImplItemFn]) -> Vec<proc_macro2::Toke
         hidden_methods.push(quote! {
             #[doc(hidden)]
             #[allow(non_upper_case_globals)]
-            const #fname: nexosim::model::SchedulableId<Self, #ty> = nexosim::model::SchedulableId::__from_decorated(#i);
+            const #fname: ::nexosim::model::SchedulableId<Self, #ty> = ::nexosim::model::SchedulableId::__from_decorated(#i);
         });
-        registered_schedulables.push(fname);
     }
-
-    let byte_literals = registered_schedulables
-        .iter()
-        .map(|a| proc_macro2::Literal::byte_string(a.to_string().as_bytes()));
-
-    // Add a hidden method used for producing more meaningful compilation
-    // errors, when a user tries to schedule an undecorated method.
-    hidden_methods.push(quote! {
-        #[doc(hidden)]
-        const fn ____is_schedulable(fname: &'static str) -> bool {
-            match fname.as_bytes() {
-                #(#byte_literals => true,)*
-                _ => false
-            }
-        }
-    });
 
     hidden_methods
 }
