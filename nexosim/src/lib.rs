@@ -225,7 +225,7 @@
 //! #     }
 //! # }
 //! use std::time::Duration;
-//! use nexosim::ports::{EventSource, SinkState, event_slot};
+//! use nexosim::ports::{EventSource, EventSinkReader, SinkState, event_slot};
 //! use nexosim::simulation::{Mailbox, SimInit};
 //! use nexosim::time::MonotonicTime;
 //!
@@ -268,6 +268,7 @@
 //!     .add_model(delay2, delay2_mbox, "delay2")
 //!     .init(t0)?;
 //!
+//! # assert!(output.try_read().is_none());
 //! # Ok::<(), nexosim::simulation::SimulationError>(())
 //! ```
 //!
